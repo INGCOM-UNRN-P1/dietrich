@@ -56,11 +56,24 @@ def generar_seccion_markdown(report: McDcAuditReport) -> str:
 def analyze(
     target_file: Path = typer.Argument(..., help="Archivo C a auditar por cobertura MC/DC", exists=True),
     min_coverage: float = typer.Option(100.0, "--min-coverage", "-m", min=0.0, max=100.0, help="Porcentaje mínimo de condiciones con par de independencia; por debajo, sale con código 1"),
+    test_sources: List[Path] = typer.Option([], "--test", "-t", help="Archivos C de prueba para medir cobertura MC/DC dinámica con gcc/gcov.", exists=True, dir_okay=False),
+    inputs: List[Path] = typer.Option([], "--input", "-i", help="Archivo de entrada estándar para corrida dinámica.", exists=True, dir_okay=False),
+    dynamic: bool = typer.Option(False, "--dynamic", help="Ejecutar el programa con gcov -fcondition-coverage para medir MC/DC real."),
     json_output: bool = typer.Option(False, "--json", help="Emitir salida en formato JSON estructurado"),
     output_md: Optional[Path] = typer.Option(None, "--md", "--output-md", help="Generar sección de reporte en formato Markdown para fusión en Dredd."),
 ):
     """Analiza condiciones booleanas compuestas (&&, ||) y calcula los vectores de prueba requeridos para MC/DC."""
-    report = audit_mcdc_coverage(target_file, min_coverage=min_coverage)
+    try:
+        report = audit_mcdc_coverage(
+            target_file,
+            min_coverage=min_coverage,
+            test_sources=test_sources,
+            inputs=inputs,
+            dynamic=dynamic,
+        )
+    except ErrorDeCobertura as exc:
+        console_err.print(f"[bold red]Error:[/bold red] {exc}")
+        raise typer.Exit(code=2) from exc
 
     if output_md:
         md_text = generar_seccion_markdown(report)
